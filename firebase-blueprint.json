@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global master game settings controlled by the admin.",
+      "type": "object",
+      "properties": {
+        "gameName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Display name of the game shown on the animated intro and title."
+        },
+        "introSubtitle": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional subtitle displayed under the game logo during the intro."
+        },
+        "introDurationSec": {
+          "type": "number",
+          "description": "Duration in seconds for the animated intro (3 to 15)."
+        },
+        "introEnabled": {
+          "type": "boolean",
+          "description": "Whether the animated intro plays on startup."
+        },
+        "weatherCycleSec": {
+          "type": "number",
+          "description": "Seconds per weather phase in the automatic cycle (5 to 60)."
+        },
+        "defaultCoins": {
+          "type": "number",
+          "description": "Starting coins for new players (0 to 100000)."
+        },
+        "vipCashAmount": {
+          "type": "number",
+          "description": "Coins granted by the VIP ATM button (100 to 50000)."
+        },
+        "maintenanceMessage": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Optional announcement banner shown to players."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last update."
+        }
+      },
+      "required": [
+        "gameName",
+        "introSubtitle",
+        "introDurationSec",
+        "introEnabled",
+        "weatherCycleSec",
+        "defaultCoins",
+        "vipCashAmount",
+        "maintenanceMessage",
+        "updatedAt"
+      ]
+    },
+    "PlaySession": {
+      "title": "PlaySession",
+      "description": "Anonymous player session record tracking connections and duration without PII.",
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique identifier for this play session."
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Anonymous persistent device identifier."
+        },
+        "deviceType": {
+          "type": "string",
+          "enum": ["mobile", "tablet", "desktop"],
+          "description": "Device category used by the player."
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the session began."
+        },
+        "lastSeenAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the most recent heartbeat."
+        },
+        "durationSeconds": {
+          "type": "number",
+          "description": "Total elapsed play duration in seconds (0 to 86400)."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the player is currently active."
+        },
+        "lastScene": {
+          "type": "string",
+          "enum": ["intro", "map", "house", "supermarket", "salon", "foodpark", "designer"],
+          "description": "Most recent scene visited by the player."
+        }
+      },
+      "required": [
+        "sessionId",
+        "playerId",
+        "deviceType",
+        "startedAt",
+        "lastSeenAt",
+        "durationSeconds",
+        "active",
+        "lastScene"
+      ]
+    }
+  },
+  "firestore": {
+    "/appSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Master game configuration document (id: main)."
+    },
+    "/playSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/PlaySession" },
+      "description": "Anonymous player connection and playtime tracking records."
+    }
+  }
+}

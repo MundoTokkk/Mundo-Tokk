@@ -1,0 +1,136 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'complejomaranatha@gmail.com';
+    }
+
+    function isValidAppSettings(data) {
+      return data.keys().hasAll([
+          'gameName',
+          'introSubtitle',
+          'introDurationSec',
+          'introEnabled',
+          'weatherCycleSec',
+          'defaultCoins',
+          'vipCashAmount',
+          'maintenanceMessage',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'gameName',
+          'introSubtitle',
+          'introDurationSec',
+          'introEnabled',
+          'weatherCycleSec',
+          'defaultCoins',
+          'vipCashAmount',
+          'maintenanceMessage',
+          'updatedAt'
+        ])
+        && data.gameName is string && data.gameName.size() >= 1 && data.gameName.size() <= 40
+        && data.introSubtitle is string && data.introSubtitle.size() <= 80
+        && data.introDurationSec is number && data.introDurationSec >= 3 && data.introDurationSec <= 15
+        && data.introEnabled is bool
+        && data.weatherCycleSec is number && data.weatherCycleSec >= 5 && data.weatherCycleSec <= 60
+        && data.defaultCoins is number && data.defaultCoins >= 0 && data.defaultCoins <= 100000
+        && data.vipCashAmount is number && data.vipCashAmount >= 100 && data.vipCashAmount <= 50000
+        && data.maintenanceMessage is string && data.maintenanceMessage.size() <= 160
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlaySession(data) {
+      return data.keys().hasAll([
+          'sessionId',
+          'playerId',
+          'deviceType',
+          'startedAt',
+          'lastSeenAt',
+          'durationSeconds',
+          'active',
+          'lastScene'
+        ])
+        && data.keys().hasOnly([
+          'sessionId',
+          'playerId',
+          'deviceType',
+          'startedAt',
+          'lastSeenAt',
+          'durationSeconds',
+          'active',
+          'lastScene'
+        ])
+        && data.sessionId is string && data.sessionId.size() >= 4 && data.sessionId.size() <= 80 && data.sessionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.playerId is string && data.playerId.size() >= 4 && data.playerId.size() <= 80 && data.playerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.deviceType in ['mobile', 'tablet', 'desktop']
+        && data.startedAt is timestamp
+        && data.lastSeenAt is timestamp
+        && data.durationSeconds is number && data.durationSeconds >= 0 && data.durationSeconds <= 86400
+        && data.active is bool
+        && data.lastScene in ['intro', 'map', 'house', 'supermarket', 'salon', 'foodpark', 'designer'];
+    }
+
+    // Master game configuration (public read of the single 'main' doc; admin-only writes)
+    match /appSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'main';
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'main'
+        && isValidAppSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'main'
+        && isValidAppSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Anonymous player session telemetry (anyone playing creates/updates their own session; ONLY admin reads/lists/deletes)
+    match /playSessions/{sessionId} {
+      allow get: if isAdmin() && isValidId(sessionId);
+      allow list: if isAdmin();
+      allow create: if isValidId(sessionId)
+        && isValidPlaySession(incoming())
+        && incoming().sessionId == sessionId
+        && incoming().durationSeconds == 0
+        && incoming().startedAt == request.time
+        && incoming().lastSeenAt == request.time
+        && incoming().active == true;
+      allow update: if isValidId(sessionId)
+        && isValidPlaySession(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['durationSeconds', 'lastSeenAt', 'active', 'lastScene'])
+        && incoming().sessionId == existing().sessionId
+        && incoming().playerId == existing().playerId
+        && incoming().deviceType == existing().deviceType
+        && incoming().startedAt == existing().startedAt
+        && incoming().durationSeconds >= existing().durationSeconds
+        && incoming().lastSeenAt == request.time;
+      allow delete: if isAdmin() && isValidId(sessionId);
+    }
+  }
+}

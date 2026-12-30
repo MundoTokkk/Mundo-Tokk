@@ -1,0 +1,6 @@
+{
+  "name": "Mundo Toca 2D",
+  "description": "Juego interactivo 2D estilo cartoon con mapa del mundo, 4 edificios explorables, personajes con manos magnéticas, comida animada y sonidos divertidos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
